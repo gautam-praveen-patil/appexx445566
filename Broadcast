@@ -1,0 +1,780 @@
+1BCSL307A Project Management with Git — Laboratory Experiments
+General Note: Before running commands in Experiments 7, 8, 9, and 12, run git log --oneline in your terminal and replace <commit_sha> (or the sample hashes shown) with your own repository's actual commit hashes.
+
+Experiment 1: Setting Up and Basic Commands
+1. Objective & Key Git Concepts
+Objective: Initialize a new Git repository in a directory, create a new file, add it to the staging area (index), and commit the changes with an appropriate commit message.
+Key Git Concepts:
+Repository Initialization (git init): Creates the hidden .git directory structure containing objects, refs, and configuration files.
+Three-Tree Architecture: Git manages data across the Working Directory, Staging Area (Index), and Local Repository (HEAD).
+Staging Area (git add): An intermediate preview area (.git/index) where changes are collected prior to committing.
+Atomic Commits (git commit): Immutable snapshots of tracked files referenced by a unique 160-bit SHA-1 hash.
+2. Step-by-Step Terminal Commands
+bash
+# Step 1: Configure global user identity (replace with your own name and email)
+git config --global user.name "FirstName LastName"
+git config --global user.email "student@example.com"
+
+# Step 2: Create directory and initialize empty repository
+mkdir -p ./exp1_repo && cd ./exp1_repo
+git init
+
+# Step 3: Create tracking file and inspect untracked state
+echo "usn, name" > students.csv
+echo "2hb2cs001, abcdefgh" >> students.csv
+git status
+
+# Step 4: Stage file and verify index state
+git add students.csv
+git status
+
+# Step 5: Commit staged changes with descriptive message
+git commit -m "1 initial commit student included"
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git log -1 --stat
+
+
+
+Expected Output:
+text
+
+Initialized empty Git repository in /path/to/exp1_repo/.git/
+[master (root-commit) e97e1c0] 1 initial commit student included
+ 1 file changed, 2 insertions(+)
+ create mode 100644 students.csv
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: What internal infrastructure does git init generate?
+A: It creates a hidden .git directory containing HEAD, config, description, hooks/, info/, objects/, and refs/.
+Q: What is the Git Index (staging area)?
+A: A binary file (.git/index) tracking file paths and SHA-1 blob IDs representing the state for the next commit.
+Q: Why decouple staging (git add) from committing (git commit)?
+A: It allows developers to group modifications into clean, atomic commits rather than committing all working tree edits at once.
+Q: What core elements form a Git commit object?
+A: A root tree SHA-1 pointer, parent commit SHA-1 pointer(s), author name/timestamp, committer name/timestamp, and log message.
+Q: What does git status check against?
+A: It computes differences across three states: Working Directory, Index (staging area), and HEAD commit.
+Q: How does Git compute object hashes?
+A: Using 160-bit SHA-1 hashes calculated over blob <size>\0<content>.
+Q: What is the difference between Author and Committer?
+A: Author is the original creator of the patch; Committer is the person who applied the patch to the repository.
+Q: What are the three configuration levels in Git?
+A: --system (/etc/gitconfig), --global (~/.gitconfig), and --local (.git/config).
+Q: What occurs if a file is modified again after running git add?
+A: git status displays two states: a staged version ready for commit, and an unstaged version in the working tree.
+Q: Which command lists all files tracked in the index?
+A: git ls-files --stage.
+
+Experiment 2: Creating and Managing Branches
+1. Objective & Key Git Concepts
+Objective: Create a new branch named feature-branch, switch to master, and merge feature-branch into master.
+Key Git Concepts:
+Git Pointer Branching: Branches in Git are lightweight, movable 40-character SHA-1 pointers to specific commits.
+Symbolic HEAD Pointer: Points to the current branch reference checked out in the working directory.
+Fast-Forward Merge: Occurs when the target branch tip is a direct linear ancestor of the source branch tip; Git simply updates the reference pointer.
+Three-Way Merge: Combines branches with divergent histories using two branch tips and their common ancestor commit.
+2. Step-by-Step Terminal Commands
+bash
+# Prerequisite: Initialize a workspace with an initial commit on master
+mkdir -p ./exp2_repo && cd ./exp2_repo
+git init -b master
+echo "<h1>Home Page</h1>" > index.html
+git add index.html && git commit -m "initial commit with index.html"
+
+# Step 1: Create and check out feature-branch
+git checkout -b feature-branch
+
+# Step 2: Make modifications on feature-branch and commit
+echo "<footer>Copyright 2026</footer>" >> index.html
+git add index.html
+git commit -m "included footer copyright"
+
+# Step 3: Switch back to master branch
+git checkout master
+
+# Step 4: Merge feature-branch into master (Fast-Forward)
+git merge feature-branch
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git log --graph --oneline --all -n 4
+
+
+
+Expected Output:
+text
+
+Switched to a new branch 'feature-branch'
+[feature-branch c13ef04] included footer copyright
+ 1 file changed, 1 insertion(+)
+Switched to branch 'master'
+Updating 21d1b66..c13ef04
+Fast-forward
+ index.html | 1 +
+ 1 file changed, 1 insertion(+)
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: What is a Git branch physically on the file system?
+A: A plain-text file in .git/refs/heads/<branchname> containing a 40-character commit SHA-1 hash.
+Q: What is HEAD in Git?
+A: A reference pointer (ref: refs/heads/<active_branch>) identifying the active branch and commit checked out.
+Q: What is a Fast-Forward merge?
+A: A merge where the destination pointer is advanced to the target tip without creating a merge commit because no history divergence occurred.
+Q: Difference between git branch dev and git checkout -b dev?
+A: git branch dev creates the ref pointer; -b creates the ref pointer and immediately updates HEAD to point to it.
+Q: What causes a merge conflict?
+A: When divergent commits modify identical lines in the same file and Git cannot auto-resolve the changes.
+Q: Describe Git conflict markers.
+A: <<<<<<< HEAD (current branch), ======= (separator), and >>>>>>> <branch> (incoming branch).
+Q: Difference between git branch -d and git branch -D?
+A: -d safely deletes a fully merged branch; -D forces deletion regardless of merge status.
+Q: What happens to commits when a branch pointer is deleted?
+A: Commits remain in the database until garbage collection (git gc) and are reachable via git reflog.
+Q: How does a 3-way merge operate?
+A: It computes a merge base (common ancestor) between two branch tips to synthesize a new merge commit.
+Q: How to list branches containing a specific commit?
+A: git branch --contains <commit_sha>.
+
+
+Experiment 3: Stashing Changes
+1. Objective & Key Git Concepts
+Objective: Stash uncommitted working directory changes, switch branches, and apply the stashed changes back to the working tree.
+Key Git Concepts:
+Stash Stack: A temporary storage area where dirty working tree modifications and staged index states are stored without committing.
+Stash Objects: Stashes are recorded as special commit objects referencing the working tree state and index state relative to HEAD.
+Reapplying vs. Popping: git stash apply restores changes while preserving the stash object; git stash pop restores changes and removes the entry.
+2. Step-by-Step Terminal Commands
+(Continue inside ./exp2_repo where index.html is already tracked on master and feature-branch exists.)
+bash
+# Step 1: Modify tracked file without committing
+echo "<div>Advertisement Banner</div>" >> index.html
+git status
+
+# Step 2: Save local modifications to the stash stack
+git stash push -m "WIP on master: included advertisement"
+
+# Step 3: Switch branches safely with a clean working directory
+git checkout feature-branch
+git checkout master
+
+# Step 4: List recorded stash stack entries
+git stash list
+
+# Step 5: Apply stashed changes back to working tree
+git stash apply stash@{0}
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git status
+
+
+
+Expected Output:
+text
+
+Saved working directory and index state On master: WIP on master: included advertisement
+Switched to branch 'feature-branch'
+Switched to branch 'master'
+stash@{0}: On master: WIP on master: included advertisement
+On branch master
+Changes not staged for commit:
+  (use "git add <file>..." to update what will be committed)
+  (use "git restore <file>..." to discard changes in working directory)
+        modified:   index.html
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: What is git stash used for?
+A: Saving uncommitted working tree and index changes to a storage stack to allow switching context cleanly.
+Q: How are stashes stored internally?
+A: As special commit objects linking working tree state and staged index state to the current HEAD.
+Q: Difference between git stash apply and git stash pop?
+A: apply restores changes while keeping the stash entry; pop restores changes and deletes the entry from the list.
+Q: How to stash untracked files?
+A: git stash -u (or --include-untracked).
+Q: Which command displays all saved stashes?
+A: git stash list.
+Q: How to re-apply staged changes alongside working tree edits?
+A: git stash apply --index.
+Q: How to clear the entire stash stack?
+A: git stash clear.
+Q: How to remove a specific stash entry?
+A: git stash drop stash@{N}.
+Q: What happens if stash apply conflicts?
+A: Conflict markers are added to working tree files; the stash entry stays in the stash list until resolved.
+Q: How to build a new branch directly from a stash?
+A: git stash branch <branchname> stash@{N}.
+
+Experiment 4: Collaboration and Remote Repositories — Cloning
+1. Objective & Key Git Concepts
+Objective: Clone a remote Git repository to local workspace and inspect remote configurations and references.
+Key Git Concepts:
+Remote Repository Copying: Downloading complete commit history, objects, and references from a remote source.
+Remote-Tracking Branches: Read-only local reference pointers under refs/remotes/<remote>/ reflecting remote branch states.
+Default Remote Pointer (origin): The default naming convention Git assigns to the remote source repository upon cloning.
+2. Step-by-Step Terminal Commands
+bash
+# Step 1: Clone remote repository locally (use your assigned lab repository URL)
+git clone <repository_url>
+
+# Step 2: Navigate into cloned repository directory
+cd mobappexp456
+
+# Step 3: Inspect remote aliases and fetch/push URLs
+git remote -v
+
+# Step 4: List all local and remote-tracking branches
+git branch -a
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git remote show origin
+
+
+
+Expected Output:
+text
+
+Cloning into 'mobappexp456'...
+remote: Enumerating objects: 15, done.
+Unpacking objects: 100% (15/15), done.
+origin  https://github.com (fetch)
+origin  https://github.com (push)
+* master
+  remotes/origin/HEAD -> origin/master
+  remotes/origin/master
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: What actions does git clone execute automatically?
+A: Initializes repository, creates remote alias origin, fetches all objects/refs, and checks out the default branch.
+Q: What is a remote-tracking branch?
+A: A read-only local reference under refs/remotes/<remote>/ matching the target branch tip during the last fetch.
+Q: What is the default remote name assigned by Git?
+A: origin.
+Q: Difference between SSH and HTTPS protocols in Git?
+A: SSH uses public/private key authentication; HTTPS uses Personal Access Tokens (PAT).
+Q: Command to display detailed configuration of remote origin?
+A: git remote show origin.
+Q: What is a bare repository?
+A: A repository containing object database files without a working tree directory (git clone --bare).
+Q: How to clone a single specific branch?
+A: git clone -b <branch> --single-branch <url>.
+Q: Where are remote configuration settings kept?
+A: .git/config under [remote "origin"] section.
+Q: What is origin/HEAD?
+A: A symbolic pointer indicating the active default branch on the remote repository.
+Q: How to update a remote URL configuration?
+A: git remote set-url origin <new_url>.
+
+Experiment 5: Collaboration and Remote Repositories — Fetch & Rebase
+1. Objective & Key Git Concepts
+Objective: Fetch the latest changes from a remote repository and rebase local branch commits onto the updated remote tracking branch.
+Key Git Concepts:
+Fetch vs. Pull: git fetch downloads remote updates without altering local branches; git pull fetches and automatically merges/rebases.
+Rebasing (git rebase): Re-applies local commits sequentially on top of another base tip, creating a linear history.
+Commit Rewriting: Rebasing recalculates SHA-1 commit hashes while retaining original author metadata.
+2. Step-by-Step Terminal Commands
+(Execute inside your cloned repository after making a local commit and pushing/creating a new commit on the remote repository.)
+bash
+# Step 1: Fetch remote updates without auto-merging
+git fetch origin
+
+# Step 2: Compare local branch against remote tracking branch
+git status
+git log --oneline master..origin/master
+
+# Step 3: Rebase local master branch onto origin/master
+git rebase origin/master
+
+# Step 4: Verify linear history graph
+git log --graph --oneline -n 5
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git status
+
+
+
+Expected Output:
+text
+
+From https://github.com
+ * branch            master     -> FETCH_HEAD
+Successfully rebased and updated refs/heads/master.
+On branch master
+Your branch is up to date with 'origin/master'.
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: Difference between git fetch and git pull?
+A: fetch downloads objects and updates tracking refs; pull performs fetch followed by immediate merge or rebase.
+Q: How does git rebase function?
+A: It detaches local commits, moves the branch pointer to the target tip, and replays each commit sequentially.
+Q: State the Golden Rule of Rebasing.
+A: Never rebase commits that have been pushed to a public shared repository.
+Q: How to cancel an in-progress rebase?
+A: git rebase --abort.
+Q: What does git pull --rebase achieve?
+A: Fetches remote changes and replays unpushed local commits on top of the fetched branch instead of creating a merge commit.
+Q: How to re-order or edit commits interactively?
+A: git rebase -i HEAD~N.
+Q: How does rebase affect Author vs. Committer metadata?
+A: Preserves Author Name and Date; updates Committer Name and Date to the current execution.
+Q: What is an upstream tracking reference?
+A: A link configured between a local branch and a remote branch (branch.<name>.remote).
+Q: How to inspect commits present locally but not on remote?
+A: git log origin/master..HEAD.
+Q: Compare history structure: Merge vs. Rebase.
+A: Merge preserves true chronological timeline with non-linear branch nodes; Rebase creates a linear history
+
+Experiment 6: Custom Merge Messages
+1. Objective & Key Git Concepts
+Objective: Merge feature-branch into master using non-fast-forward mode (--no-ff) while providing a custom commit message.
+Key Git Concepts:
+Non-Fast-Forward Merge (--no-ff): Forces Git to create a merge commit object even if the merge could be resolved as a fast-forward.
+Explicit Merge Commits: Preserves the historical existence of a feature branch in the repository history graph.
+Custom Commit Messages: Overrides default merge messages (Merge branch 'feature-branch') with custom descriptions.
+2. Step-by-Step Terminal Commands
+bash
+# Prerequisite: Create a commit on feature-branch ahead of master
+git checkout -b feature-branch
+echo "<permission name='INTERNET'/>" >> manifest.xml
+git add manifest.xml && git commit -m "added internet permission"
+
+# Step 1: Switch to target integration branch (master)
+git checkout master
+
+# Step 2: Merge feature-branch with --no-ff and custom message
+git merge --no-ff feature-branch -m "feature merged into master in local machine"
+
+# Step 3: Inspect details of generated merge commit
+git log -1 --format=fuller
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git log -1 --oneline
+
+
+
+Expected Output:
+text
+
+Merge made by the 'ort' strategy.
+ manifest.xml | 1 +
+ 1 file changed, 1 insertion(+)
+d2eb48b feature merged into master in local machine
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: Why use the --no-ff flag during a merge?
+A: To force the creation of an explicit merge commit, preserving feature branch historical context.
+Q: How to provide a merge message directly inline?
+A: git merge -m "Custom message".
+Q: What distinguishes a merge commit object from a standard commit object?
+A: A merge commit object contains two or more parent commit SHA-1 references.
+Q: Name the default merge strategy used in modern Git.
+A: ort (Ostensibly Recursive's Twin).
+Q: What does git merge --log perform?
+A: Populates the merge commit message with shortlog summaries of merged commits.
+Q: How to view raw database contents of a commit?
+A: git cat-file -p <commit_sha>.
+Q: What is an Octopus Merge?
+A: Merging more than two branch heads simultaneously in a single commit.
+Q: How to reset an unpushed local merge commit?
+A: git reset --hard HEAD~1.
+Q: What is a Squash Merge?
+A: git merge --squash combines branch edits into a single staged change without generating a merge commit.
+Q: Command to locate common ancestor commit of two branches?
+A: git merge-base branchA branchB.
+
+Experiment 7: Git Tags and Releases
+1. Objective & Key Git Concepts
+Objective: Create a lightweight Git tag named v1.0 pointing to a commit in local repository.
+Key Git Concepts:
+Git Tags: Reference pointers marking specific points in history as important releases or versions.
+Lightweight Tags: Simple file pointers stored in .git/refs/tags/<tagname> containing a commit SHA-1 hash.
+Annotated Tags: Full objects stored in the Git database containing author, date, message, and optional GPG signature.
+2. Step-by-Step Terminal Commands
+(Run git log --oneline first and replace <commit_sha> below with your chosen commit hash.)
+bash
+# Step 1: Identify target commit SHA
+git log --oneline -n 3
+
+# Step 2: Create lightweight tag v1.0 on specific commit SHA
+git tag v1.0 <commit_sha>
+
+# Step 3: List all tags registered in repository
+git tag -l
+
+# Step 4: Inspect details of tagged commit
+git show v1.0
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git tag -l "v1.0"
+
+
+
+Expected Output:
+text
+
+v1.0
+commit e97e1c06e89f18d0213a80650129bd7211a6d2e1 (tag: v1.0)
+Author: FirstName LastName <student@example.com>
+Date:   Thu Dec 10 11:57:32 2026 +0530
+
+    1 initial commit student included
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: Key difference between Lightweight Tag and Annotated Tag?
+A: Lightweight tag is a pointer ref; Annotated tag is a full checksummed database object with metadata and message.
+Q: Command to create an annotated tag?
+A: git tag -a v1.0 -m "Release Version 1.0".
+Q: Where are lightweight tags stored on disk?
+A: .git/refs/tags/<tagname>.
+Q: How to push local tags to remote repository?
+A: git push origin v1.0 or git push origin --tags.
+Q: Commands to delete local and remote tags?
+A: Local: git tag -d v1.0; Remote: git push origin --delete v1.0.
+Q: How to tag a historical commit SHA?
+A: git tag <tagname> <commit_sha>.
+Q: How to search tags matching a string pattern?
+A: git tag -l "v1.*".
+Q: What does git describe produce?
+A: Finds the nearest reachable tag and appends commit count distance and current SHA.
+Q: How to generate a GPG-signed tag?
+A: git tag -s v1.0 -m "Signed tag message".
+Q: What happens when checking out a tag directly?
+A: Repository enters a 'detached HEAD' state.
+
+Experiment 8: Advanced Git Operations — Cherry-Picking
+1. Objective & Key Git Concepts
+Objective: Cherry-pick a range of commits from source-branch onto active branch master.
+Key Git Concepts:
+Cherry-Picking (git cherry-pick): Applies changes introduced by existing commits from another branch onto current HEAD as new commits.
+SHA-1 Recalculation: Re-created commits receive new SHA-1 hashes while preserving original author attributes.
+Commit Range Selection: Range notation (start_SHA..end_SHA) cherry-picks multiple commits sequentially.
+2. Step-by-Step Terminal Commands
+(Create 3 commits on source-branch first, then substitute your actual <start_sha> and <end_sha> below.)
+bash
+# Prerequisite: Create sample commits on source-branch
+git checkout -b source-branch
+echo "Entry 1" >> log.txt && git add log.txt && git commit -m "commit 1 added Entry 1"
+echo "Entry 2" >> log.txt && git add log.txt && git commit -m "commit 2 added Entry 2"
+echo "Entry 3" >> log.txt && git add log.txt && git commit -m "commit 3 added Entry 3"
+
+# Step 1: Switch active branch to master
+git checkout master
+
+# Step 2: Identify commit range SHAs on source-branch
+git log --oneline source-branch
+
+# Step 3: Cherry-pick commit range (exclusive_start..inclusive_end)
+git cherry-pick <start_sha>..<end_sha>
+
+# Step 4: Verify cherry-picked commits appended to master
+git log --oneline -n 4
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git log -1 --stat
+
+
+
+Expected Output:
+text
+
+[master bb4437d] commit 3 added Entry 3
+ Author: FirstName LastName <student@example.com>
+ Date: Tue Dec 1 12:16:13 2026 +0530
+ 1 file changed, 1 insertion(+)
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: What is the primary function of git cherry-pick?
+A: Copying specific commit changes from one branch onto the current active branch.
+Q: Does cherry-pick retain original commit SHA hashes?
+A: No, it generates new SHA-1 hashes because parent pointers and committer timestamps change.
+Q: Does cherry-pick preserve original Author Name and Date?
+A: Yes, original author metadata is preserved.
+Q: State range syntax inclusive of start commit.
+A: git cherry-pick <start_sha>^..<end_sha>.
+Q: How to cherry-pick changes to staging area without committing?
+A: git cherry-pick -n (or --no-commit).
+Q: How to handle conflicts during cherry-picking?
+A: Resolve file conflicts, run git add <file>, and execute git cherry-pick --continue.
+Q: Command to abort an active cherry-pick session?
+A: git cherry-pick --abort.
+Q: When is cherry-pick preferred over standard branch merge?
+A: When pulling isolated bug fixes without merging full branch history.
+Q: What is git cherry used for?
+A: Lists commits on a branch that are not yet applied to the upstream branch.
+Q: How to cherry-pick a merge commit?
+A: git cherry-pick -m 1 <merge_commit_sha> specifying parent mainline side.
+
+
+Experiment 9: Commit Detail Inspection
+1. Objective & Key Git Concepts
+Objective: Given a commit ID, view details of that specific commit, including author, date, message, and file diffs.
+Key Git Concepts:
+Commit Inspection (git show): Displays commit headers, metadata, and patch diffs.
+Extended Formats (--format=fuller): Displays extended metadata, including both Author and Committer attributes.
+Low-Level Object Inspection (git cat-file): Directly reads raw object database payloads.
+2. Step-by-Step Terminal Commands
+(Prerequisite for Experiments 9–12: Initialize a sample history repository with 5 commits by "JohnDoe" or use your cloned history repository, then replace <commit_sha> with your target commit ID.)
+bash
+# Step 1: List commits to copy a valid commit ID
+git log --oneline
+
+# Step 2: Inspect detailed commit metadata and patch diffs
+git show <commit_sha>
+
+# Step 3: Display extended author and committer fields
+git log -1 --format=fuller <commit_sha>
+
+# Step 4: Inspect raw object content in repository database
+git cat-file -p <commit_sha>
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git show --stat <commit_sha>
+
+
+
+Expected Output:
+text
+
+commit 542c69a4eb3d12481758efb33238e22da9d1fde7
+Author: JohnDoe <johndoe@example.com>
+Date:   Sun Jun 15 10:00:00 2025 +0530
+
+    Commit 2 set application name
+
+ config.json | 1 +
+ 1 file changed, 1 insertion(+)
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: Primary command to inspect single commit details?
+A: git show <commit_id>.
+Q: Difference: git log vs git show?
+A: git log traverses history logs; git show inspects single object details and diff patches.
+Q: How to view raw payload of an object in database?
+A: git cat-file -p <object_sha>.
+Q: How to view changed files summary without patch diffs?
+A: git show --stat <commit_id>.
+Q: How to customize commit format string output?
+A: git log -1 --format="%h - %an, %ar : %s".
+Q: What extra info does --format=fuller include?
+A: Both Author Name/Date AND Committer Name/Date fields.
+Q: How to view file content from a commit without checking out?
+A: git show <commit_id>:<file_path>.
+Q: Shortest valid SHA-1 prefix length in Git?
+A: Minimum 4 characters, provided it remains unique in the repository.
+Q: How to find symbolic reference pointing to commit?
+A: git name-rev <commit_id>.
+Q: How to show only filenames modified in a commit?
+A: git show --name-only <commit_id>.
+
+Experiment 10: History Log Filtering by Author and Date
+1. Objective & Key Git Concepts
+Objective: Display all commits made by author "JohnDoe" between "January 1, 2025" and "December 31, 2025".
+Key Git Concepts:
+Log Filtering: Narrowing commit logs using author patterns and temporal windows.
+Author Filtering (--author): Filters commits using regex matching against Author header field.
+Date Range Filtering (--since, --until): Restricts commit search results to a specific timeframe.
+2. Step-by-Step Terminal Commands
+bash
+# Step 1: Execute filtered log search by author and date range
+git log --author="JohnDoe" --since="2025-01-01" --until="2025-12-31" --format=fuller
+
+# Step 2: Display compact matching entries
+git log --author="JohnDoe" --since="2025-01-01" --until="2025-12-31" --oneline
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git log --author="JohnDoe" --oneline
+
+
+
+Expected Output:
+text
+
+cce14c4 Commit 5 set session timeout
+ab448ef Commit 4 set max login attempts
+69da825 Commit 3 set environment to production
+542c69a Commit 2 set application name
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: Flag to filter log history by author?
+A: --author="Pattern".
+Q: Is --author pattern matching case-sensitive?
+A: Uses regular expressions; add -i or --regexp-ignore-case for case-insensitive search.
+Q: Date boundary flags in git log?
+A: --since= (or --after=) and --until= (or --before=).
+Q: What date formats are supported by Git log filters?
+A: ISO YYYY-MM-DD, RFC2822, or relative format ("2 weeks ago").
+Q: How to search commit messages for matching keyword?
+A: git log --grep="keyword".
+Q: --author vs --committer flag?
+A: --author matches patch creator; --committer matches patch applier.
+Q: How to combine author and message searches with logical AND?
+A: git log --author="John" --grep="fix" --all-match.
+Q: How to view history for a specific file path only?
+A: git log -- <file_path>.
+Q: What is Pickaxe search (-S) in Git?
+A: git log -S"<string>" finds commits introducing or deleting a specific code string inside diffs.
+Q: How to exclude merge commits from log output?
+A: git log --no-merges.
+
+Experiment 11: History Log Output Limiting
+1. Objective & Key Git Concepts
+Objective: Display exactly the last five commits in the repository history.
+Key Git Concepts:
+Quantity Limiting (-n): Caps the number of commits returned by the history log.
+Compact Log Formats (--oneline): Displays short SHA-1 hash and commit summary line.
+Stat Summaries (--stat): Appends insertion/deletion line statistics to log entries.
+2. Step-by-Step Terminal Commands
+bash
+# Step 1: Display last 5 commits in compact oneline format
+git log -n 5 --oneline
+
+# Step 2: Display last 5 commits with file change statistics
+git log -5 --stat
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git log -5 --format="%h - %s"
+
+
+
+Expected Output:
+text
+
+cce14c4 - Commit 5 set session timeout
+ab448ef - Commit 4 set max login attempts
+69da825 - Commit 3 set environment to production
+542c69a - Commit 2 set application name
+1a2b3c4 - Commit 1 initial config file
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: Flag to cap output commit count in git log?
+A: -n <number> or -<number> (e.g., -n 5 or -5).
+Q: What formatting does --oneline apply?
+A: Condenses output to display abbreviated SHA-1 hash and commit title line.
+Q: How to print topological log graph for last 5 commits?
+A: git log -5 --graph --oneline --decorate.
+Q: What details does --decorate append to log output?
+A: Displays branch names, tags, and HEAD pointer inline next to commit hashes.
+Q: git log -5 vs git reflog -5?
+A: git log traverses commit history graph; git reflog lists local HEAD movement log.
+Q: How to skip first N commits and view next 5?
+A: git log -5 --skip=N.
+Q: How to display commit timestamps with relative dates?
+A: git log -5 --date=relative.
+Q: How to display commits in chronological order?
+A: git log -5 --reverse.
+Q: How to view patch diffs for last 5 commits?
+A: git log -5 -p.
+Q: How to disable automatic pagination in Git?
+A: git --no-pager log -5
+
+
+Experiment 12: History Modification — Undoing Commits
+1. Objective & Key Git Concepts
+Objective: Undo changes introduced by a target commit ID by creating an inverse commit without rewriting repository history.
+Key Git Concepts:
+Safe History Reversion (git revert): Generates a new commit introducing the inverse diff of the target commit without altering historical SHAs.
+Revert vs. Reset: git revert is safe for shared/public branches; git reset alters history by rewinding branch pointers.
+Automated Revert Messages: Git generates default messages (Revert "<Commit title>") when reverting commits.
+2. Step-by-Step Terminal Commands
+(Replace <target_commit_sha> with the SHA of the commit you want to undo, such as HEAD.)
+bash
+# Step 1: Revert specific target commit automatically
+git revert <target_commit_sha> --no-edit
+
+# Step 2: Verify inverse commit recorded on HEAD
+git log -1 --format=fuller
+
+3. Verification Command & Expected Output
+Verification Command:
+bash
+
+git log -2 --oneline && cat config.json
+
+
+
+Expected Output:
+text
+
+8daf475 Revert "Commit 5 set session timeout"
+cce14c4 Commit 5 set session timeout
+1 app config file
+2 appname StudentPortal
+3 environment production
+4 maxloginatmpt 3
+
+
+
+4. Viva-Voce Questions & Concise Answers
+Q: How does git revert undo changes safely?
+A: By creating a new commit containing the inverse patch diff of the target commit, preserving public history.
+Q: git revert vs git reset?
+A: revert appends an inverse commit (non-destructive); reset rewinds branch pointers removing commits (destructive).
+Q: When MUST you use git revert over git reset?
+A: When undoing commits already pushed to a shared remote repository.
+Q: Name the three operational modes of git reset.
+A: --soft (keeps index/working tree), --mixed (resets index, keeps working tree), and --hard (discards index/working tree edits).
+Q: Purpose of --no-edit flag in git revert?
+A: Reuses default generated revert message without launching interactive text editor.
+Q: How to revert a merge commit?
+A: git revert -m 1 <merge_commit_sha> specifying parent mainline side.
+Q: How to stage revert changes without committing automatically?
+A: git revert -n (or --no-commit).
+Q: What does git commit --amend do?
+A: Overwrites tip commit with staged changes and updated log message, generating a new SHA.
+Q: How to recover a commit lost after running git reset --hard?
+A: Find lost commit SHA in git reflog, then run git reset --hard <lost_sha>.
+Q: Command to discard uncommitted working tree modifications?
+A: git restore <file_path>
